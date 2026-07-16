@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 对话测试</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card h2 .icon {
+            font-size: 1.5rem;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .tab:hover {
+            background: #e0e0e0;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        textarea:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea {
+            min-height: 100px;
+        }
+
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-health {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-health:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(17, 153, 142, 0.4);
+        }
+
+        .result-box {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            min-height: 80px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.6;
+            color: #333;
+            border: 1px solid #e9ecef;
+        }
+
+        .result-box.success {
+            background: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+
+        .result-box.error {
+            background: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+
+        .result-box.streaming {
+            background: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+
+        .share-card {
+            margin-top: 18px;
+            padding: 22px;
+            border: 1px solid #dfe4ff;
+            border-radius: 16px;
+            background: linear-gradient(145deg, #f8f9ff, #f1f8ff);
+        }
+
+        .share-card h3 {
+            margin-bottom: 8px;
+            color: #303a5f;
+        }
+
+        .share-card .share-hint {
+            margin-bottom: 16px;
+            color: #6d7691;
+            font-size: 0.9rem;
+            line-height: 1.55;
+        }
+
+        .share-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 210px;
+            gap: 22px;
+            align-items: center;
+        }
+
+        .share-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .share-link {
+            display: block;
+            margin-top: 12px;
+            color: #5967d9;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+
+        .qr-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .qr-code {
+            min-width: 196px;
+            min-height: 196px;
+            display: grid;
+            place-items: center;
+            padding: 8px;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 10px 30px rgba(62, 74, 135, 0.12);
+        }
+
+        .qr-code img,
+        .qr-code canvas {
+            display: block;
+        }
+
+        .qr-caption {
+            color: #69728c;
+            font-size: 0.82rem;
+            text-align: center;
+        }
+
+        .qr-error {
+            color: #c53d4d;
+            font-size: 0.86rem;
+            line-height: 1.5;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .health-status {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ccc;
+        }
+
+        .status-dot.online {
+            background: #38ef7d;
+            box-shadow: 0 0 10px rgba(56, 239, 125, 0.5);
+        }
+
+        .status-dot.offline {
+            background: #ff6b6b;
+            box-shadow: 0 0 10px rgba(255, 107, 107, 0.5);
+        }
+
+        .history-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-item .role {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .history-item .content {
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .clear-btn {
+            background: #ff6b6b;
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s ease;
+        }
+
+        .clear-btn:hover {
+            background: #ee5a5a;
+        }
+
+        .quick-cmd {
+            padding: 6px 12px;
+            border: 1px solid #667eea;
+            border-radius: 16px;
+            background: white;
+            color: #667eea;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 4px;
+        }
+
+        .quick-cmd:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 30px;
+            opacity: 0.8;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .tabs {
+                flex-wrap: wrap;
+            }
+
+            .tab {
+                flex: 1;
+                min-width: calc(50% - 5px);
+                text-align: center;
+            }
+
+            .share-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== 现代 AI 控制台主题 ===== */
+        :root {
+            --page-bg: #f4f6fb;
+            --surface: #ffffff;
+            --surface-soft: #f7f8fc;
+            --text: #172033;
+            --text-secondary: #667085;
+            --border: #e5e8f0;
+            --primary: #5b5ce9;
+            --primary-dark: #4849d2;
+            --accent: #12a594;
+            --danger: #e45464;
+            --shadow-sm: 0 8px 24px rgba(26, 35, 58, 0.06);
+            --shadow-lg: 0 24px 70px rgba(30, 39, 72, 0.12);
+        }
+
+        body {
+            position: relative;
+            overflow-x: hidden;
+            padding: 28px 20px 36px;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 8% 3%, rgba(91, 92, 233, 0.13), transparent 28%),
+                radial-gradient(circle at 92% 20%, rgba(18, 165, 148, 0.10), transparent 24%),
+                var(--page-bg);
+        }
+
+        body::before,
+        body::after {
+            content: "";
+            position: fixed;
+            z-index: -1;
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            filter: blur(8px);
+            pointer-events: none;
+        }
+
+        body::before {
+            top: -150px;
+            right: 9%;
+            background: rgba(100, 104, 239, 0.11);
+        }
+
+        body::after {
+            bottom: -180px;
+            left: 4%;
+            background: rgba(26, 188, 156, 0.09);
+        }
+
+        .container {
+            max-width: 1240px;
+        }
+
+        .header {
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 22px;
+            padding: 38px 42px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 28px;
+            color: white;
+            text-align: left;
+            background:
+                linear-gradient(125deg, rgba(23, 32, 51, 0.98), rgba(47, 48, 111, 0.96)),
+                #172033;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .header::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: 0.16;
+            background-image: radial-gradient(rgba(255,255,255,.75) 0.8px, transparent 0.8px);
+            background-size: 18px 18px;
+            mask-image: linear-gradient(90deg, transparent 25%, black 100%);
+        }
+
+        .header::after {
+            content: "";
+            position: absolute;
+            width: 250px;
+            height: 250px;
+            right: -52px;
+            top: -96px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(111, 114, 255, .8), rgba(24, 193, 170, .48));
+            filter: blur(2px);
+            opacity: .58;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 720px;
+        }
+
+        .brand-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 18px;
+            padding: 7px 12px;
+            border: 1px solid rgba(255,255,255,.14);
+            border-radius: 999px;
+            color: rgba(255,255,255,.78);
+            background: rgba(255,255,255,.08);
+            font-size: .78rem;
+            font-weight: 700;
+            letter-spacing: .08em;
+        }
+
+        .brand-pill .live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #4de0bd;
+            box-shadow: 0 0 0 5px rgba(77, 224, 189, .12);
+        }
+
+        .header h1 {
+            margin-bottom: 12px;
+            font-size: clamp(2.1rem, 5vw, 3.35rem);
+            line-height: 1.08;
+            letter-spacing: -.045em;
+            text-shadow: none;
+        }
+
+        .header h1 span {
+            color: #8d92ff;
+        }
+
+        .header p {
+            max-width: 620px;
+            color: rgba(255,255,255,.70);
+            font-size: 1rem;
+            line-height: 1.7;
+        }
+
+        .tech-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 22px;
+        }
+
+        .tech-list span {
+            padding: 7px 11px;
+            border-radius: 9px;
+            color: rgba(255,255,255,.82);
+            background: rgba(255,255,255,.08);
+            font-size: .78rem;
+            font-weight: 600;
+        }
+
+        .card {
+            padding: 30px;
+            border: 1px solid rgba(225, 229, 239, .86);
+            border-radius: 24px;
+            background: rgba(255, 255, 255, .94);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .workspace-card {
+            min-height: 480px;
+        }
+
+        .chat-layout.has-share {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 320px;
+            gap: 26px;
+            align-items: start;
+        }
+
+        .chat-main {
+            min-width: 0;
+        }
+
+        .workspace-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .workspace-heading h2 {
+            margin: 2px 0 0;
+            color: var(--text);
+            font-size: 1.4rem;
+            letter-spacing: -.02em;
+        }
+
+        .section-kicker {
+            color: var(--primary);
+            font-size: .72rem;
+            font-weight: 800;
+            letter-spacing: .13em;
+        }
+
+        .model-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 12px;
+            border: 1px solid #dfe3f8;
+            border-radius: 999px;
+            color: #4f5980;
+            background: #f6f7ff;
+            font-size: .78rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .model-chip::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #20b69f;
+            box-shadow: 0 0 0 4px rgba(32, 182, 159, .11);
+        }
+
+        .tabs {
+            gap: 6px;
+            margin-bottom: 28px;
+            padding: 6px;
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            background: #f5f6fa;
+        }
+
+        .tab {
+            flex: 1;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            gap: 7px;
+            padding: 11px 14px;
+            border-radius: 10px;
+            color: #6d7487;
+            background: transparent;
+            font-size: .9rem;
+            font-weight: 700;
+            transition: transform .2s ease, color .2s ease, background .2s ease, box-shadow .2s ease;
+        }
+
+        .tab:hover {
+            color: var(--text);
+            background: rgba(255,255,255,.75);
+        }
+
+        .tab.active {
+            color: var(--primary-dark);
+            background: white;
+            box-shadow: 0 5px 16px rgba(44, 52, 87, .08);
+        }
+
+        .tab-icon {
+            font-size: 1rem;
+        }
+
+        .input-group {
+            margin-bottom: 18px;
+        }
+
+        .input-group label {
+            margin-bottom: 8px;
+            color: #434b5f;
+            font-size: .86rem;
+            font-weight: 750;
+        }
+
+        textarea,
+        input[type="text"] {
+            border: 1px solid #dfe3ec;
+            border-radius: 13px;
+            color: var(--text);
+            background: #fbfcfe;
+            box-shadow: inset 0 1px 1px rgba(23, 32, 51, .02);
+            transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+        }
+
+        textarea:hover,
+        input[type="text"]:hover {
+            border-color: #cbd1df;
+            background: white;
+        }
+
+        textarea:focus,
+        input[type="text"]:focus {
+            border-color: var(--primary);
+            background: white;
+            box-shadow: 0 0 0 4px rgba(91, 92, 233, .10);
+        }
+
+        textarea {
+            min-height: 150px;
+            line-height: 1.65;
+        }
+
+        .quick-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin: -2px 0 18px;
+        }
+
+        .quick-actions-label {
+            margin-right: 3px;
+            color: var(--text-secondary);
+            font-size: .82rem;
+            font-weight: 700;
+        }
+
+        .quick-cmd {
+            margin: 0;
+            padding: 7px 11px;
+            border: 1px solid #e0e3f4;
+            border-radius: 9px;
+            color: #555fc1;
+            background: #f7f7ff;
+            font-size: .78rem;
+            font-weight: 650;
+        }
+
+        .quick-cmd:hover {
+            color: white;
+            border-color: var(--primary);
+            background: var(--primary);
+            transform: translateY(-1px);
+        }
+
+        .btn {
+            min-height: 44px;
+            padding: 11px 20px;
+            border-radius: 11px;
+            font-size: .9rem;
+            font-weight: 750;
+            box-shadow: none;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #7778f2);
+            box-shadow: 0 9px 22px rgba(91, 92, 233, .22);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            box-shadow: 0 12px 27px rgba(91, 92, 233, .29);
+        }
+
+        .button-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .feature-hint {
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            color: #68718a;
+            background: #f7f8fb;
+            font-size: .82rem;
+        }
+
+        .result-box {
+            position: relative;
+            min-height: 96px;
+            padding: 22px 22px 22px 25px;
+            border: 1px solid #e2e5ee;
+            border-radius: 16px;
+            color: #263149;
+            background: #f8f9fc;
+            line-height: 1.75;
+        }
+
+        .result-box::before {
+            content: "";
+            position: absolute;
+            top: 18px;
+            bottom: 18px;
+            left: 0;
+            width: 4px;
+            border-radius: 0 4px 4px 0;
+            background: var(--primary);
+        }
+
+        .result-box.error {
+            color: #8f2f3c;
+            border-color: #f2ccd1;
+            background: #fff6f7;
+        }
+
+        .result-box.error::before {
+            background: var(--danger);
+        }
+
+        .result-box.streaming {
+            color: #70561d;
+            border-color: #eee1bd;
+            background: #fffbef;
+        }
+
+        .result-box.streaming::before {
+            background: #d7a328;
+        }
+
+        .share-card {
+            padding: 24px;
+            border: 1px solid #dfe2f5;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #f8f8ff, #f3fbfa);
+        }
+
+        .chat-layout > .share-card {
+            position: sticky;
+            top: 20px;
+            margin-top: 0;
+            box-shadow: 0 14px 35px rgba(44, 52, 107, .09);
+        }
+
+        .chat-layout > .share-card .share-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .chat-layout > .share-card .qr-panel {
+            order: -1;
+            padding: 8px 0 2px;
+        }
+
+        .chat-layout > .share-card .share-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .chat-layout > .share-card .share-actions .btn {
+            width: 100%;
+            padding: 10px 8px !important;
+            justify-content: center;
+            font-size: .84rem;
+        }
+
+        .chat-layout > .share-card .share-link {
+            max-height: 3.2em;
+            overflow: hidden;
+        }
+
+        .share-card h3 {
+            color: #29324a;
+            font-size: 1.08rem;
+        }
+
+        .qr-code {
+            border: 1px solid #eceef4;
+            border-radius: 16px;
+        }
+
+        .device-form-grid {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px !important;
+        }
+
+        .device-table-wrap {
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            background: white;
+        }
+
+        .device-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .device-table thead tr {
+            color: #495269 !important;
+            background: #f5f6fa !important;
+        }
+
+        .device-table th {
+            font-size: .78rem;
+            letter-spacing: .035em;
+            text-transform: uppercase;
+        }
+
+        .device-table tbody tr {
+            transition: background .18s ease;
+        }
+
+        .device-table tbody tr:hover {
+            background: #fafbff;
+        }
+
+        .health-status {
+            border: 1px solid #dcefe9;
+            background: #f3fbf8;
+        }
+
+        .history-item {
+            margin-top: 10px;
+            padding: 16px 18px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: #fafbfc;
+        }
+
+        .history-item .role {
+            color: var(--primary);
+            font-size: .83rem;
+        }
+
+        .clear-btn {
+            border-radius: 9px;
+            color: #c04453;
+            background: #fff1f3;
+        }
+
+        .clear-btn:hover {
+            background: #ffe2e6;
+        }
+
+        .footer {
+            margin-top: 24px;
+            color: #7a8296;
+            font-size: .82rem;
+            opacity: 1;
+        }
+
+        @media (max-width: 720px) {
+            body {
+                padding: 12px 10px 24px;
+            }
+
+            .header {
+                padding: 28px 24px;
+                border-radius: 22px;
+            }
+
+            .header::after {
+                width: 180px;
+                height: 180px;
+            }
+
+            .card {
+                padding: 20px 16px;
+                border-radius: 20px;
+            }
+
+            .workspace-heading {
+                align-items: center;
+            }
+
+            .tabs {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .tab {
+                min-width: 0;
+            }
+
+            .device-form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .share-card {
+                padding: 19px 16px;
+            }
+        }
+
+        @media (max-width: 960px) {
+            .chat-layout.has-share {
+                grid-template-columns: 1fr;
+            }
+
+            .chat-layout > .share-card {
+                position: static;
+            }
+
+            .chat-layout > .share-card .share-layout {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 210px;
+                align-items: center;
+            }
+
+            .chat-layout > .share-card .qr-panel {
+                order: 0;
+            }
+        }
+
+        @media (max-width: 620px) {
+            .chat-layout > .share-card .share-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .chat-layout > .share-card .qr-panel {
+                order: -1;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .model-chip {
+                display: none;
+            }
+
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .share-actions .btn {
+                width: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <div class="header">
+                <div class="header-content">
+                    <div class="brand-pill"><span class="live-dot"></span> AI PLAYGROUND</div>
+                    <h1><span>AI 对话</span>测试</h1>
+                    <p>通过自然语言与大模型交互，体验流式响应、设备工具调用与移动端结果分享。</p>
+                    <div class="tech-list">
+                        <span>Tool Calling</span>
+                        <span>H5 Share</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card workspace-card">
+                <div class="workspace-heading">
+                    <div>
+                        <div class="section-kicker">AI WORKSPACE</div>
+                        <h2><span class="icon">✦</span> 智能交互工作台</h2>
+                    </div>
+                    <span class="model-chip">MiMo v2.5 Pro</span>
+                </div>
+
+                <div class="tabs">
+                    <button
+                        class="tab"
+                        :class="{ active: activeTab === 'chat' }"
+                        @click="activeTab = 'chat'"
+                    >
+                        <span class="tab-icon">💬</span> 简单对话
+                    </button>
+                    <button
+                        class="tab"
+                        :class="{ active: activeTab === 'stream' }"
+                        @click="activeTab = 'stream'"
+                    >
+                        <span class="tab-icon">◌</span> 流式输出
+                    </button>
+                    <button
+                        class="tab"
+                        :class="{ active: activeTab === 'device' }"
+                        @click="activeTab = 'device'"
+                    >
+                        <span class="tab-icon">⌁</span> 设备控制
+                    </button>
+                    <button
+                        class="tab"
+                        :class="{ active: activeTab === 'health' }"
+                        @click="activeTab = 'health'"
+                    >
+                        <span class="tab-icon">✓</span> 健康检查
+                    </button>
+                </div>
+
+                <!-- 简单对话 -->
+                <div v-if="activeTab === 'chat'" class="chat-layout" :class="{ 'has-share': resultPath }">
+                    <div class="chat-main">
+                    <div class="input-group">
+                        <label>系统提示词 (可选)</label>
+                        <input
+                            type="text"
+                            v-model="systemPrompt"
+                            placeholder="例如: 你是一个专业的Java开发专家"
+                        >
+                    </div>
+                    <div class="input-group">
+                        <label>你的消息</label>
+                        <textarea
+                            v-model="userMessage"
+                            placeholder="输入你想问的问题...&#10;&#10;可以试试：&#10;• 帮我把设备123456的音量设置成30%&#10;• 查询设备789012的音量是多少&#10;• 今天是几号？&#10;• 上海今天天气怎么样？"
+                            @keydown.ctrl.enter="sendChat"
+                        ></textarea>
+                    </div>
+
+                    <!-- 快捷指令 -->
+                    <div class="quick-actions">
+                        <span class="quick-actions-label">快捷指令</span>
+                        <button class="quick-cmd" @click="userMessage='帮我把设备123456的音量设置成30%'">设置音量30%</button>
+                        <button class="quick-cmd" @click="userMessage='查询设备123456的音量是多少'">查询音量</button>
+                        <button class="quick-cmd" @click="userMessage='把音量调到最大'">音量最大</button>
+                        <button class="quick-cmd" @click="userMessage='帮我静音设备123456'">静音设备</button>
+                    </div>
+
+                    <button
+                        class="btn btn-primary"
+                        @click="sendChat"
+                        :disabled="isLoading || !userMessage.trim()"
+                    >
+                        <span v-if="isLoading" class="loading"></span>
+                        {{ isLoading ? '发送中...' : '发送消息' }}
+                    </button>
+
+                    <div class="feature-hint">
+                        💡 提示: AI 会自动识别设备控制意图并调用相应功能
+                    </div>
+
+                    <div class="result-box" :class="{ error: chatError }" v-if="chatResult !== null">
+                        {{ chatResult }}
+                    </div>
+                    </div>
+
+                    <!-- 大模型最终回复 H5 分享与二维码 -->
+                    <aside class="share-card" v-if="resultPath">
+                        <h3>📱 微信扫码查看 AI 回复</h3>
+                        <p class="share-hint">
+                            二维码指向本次回复的手机 H5 页面。手机和电脑需在同一局域网；
+                            如果地址是 localhost，请改成电脑局域网 IP，例如 http://192.168.1.10:8080。
+                        </p>
+                        <div class="share-layout">
+                            <div>
+                                <div class="input-group" style="margin-bottom: 0;">
+                                    <label>手机可访问的服务地址</label>
+                                    <input
+                                        type="text"
+                                        v-model="shareBaseUrl"
+                                        placeholder="例如: http://192.168.1.10:8080"
+                                        @keydown.enter="refreshQrCode"
+                                    >
+                                </div>
+                                <div class="share-actions">
+                                    <button class="btn btn-primary" style="padding: 10px 18px;" @click="refreshQrCode">
+                                        重新生成二维码
+                                    </button>
+                                    <button class="btn" style="padding: 10px 18px; background: #e8ebff; color: #4f5fcf;" @click="copyShareUrl">
+                                        复制地址
+                                    </button>
+                                </div>
+                                <a class="share-link" :href="shareUrl" target="_blank" rel="noopener">
+                                    {{ shareUrl }}
+                                </a>
+                                <div class="qr-error" v-if="qrError" style="margin-top: 10px;">{{ qrError }}</div>
+                            </div>
+                            <div class="qr-panel">
+                                <a :href="shareUrl" target="_blank" rel="noopener" title="打开 H5 回复页面">
+                                    <div ref="qrCodeContainer" class="qr-code"></div>
+                                </a>
+                                <div class="qr-caption">微信扫一扫，在手机查看最终回复</div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- 流式输出 -->
+                <div v-if="activeTab === 'stream'" class="chat-layout" :class="{ 'has-share': streamResultPath }">
+                    <div class="chat-main">
+                    <div class="input-group">
+                        <label>你的消息</label>
+                        <textarea
+                            v-model="streamMessage"
+                            placeholder="输入消息，体验流式输出效果..."
+                            @keydown.ctrl.enter="sendStream"
+                        ></textarea>
+                    </div>
+                    <button
+                        class="btn btn-primary"
+                        @click="sendStream"
+                        :disabled="isStreaming || !streamMessage.trim()"
+                    >
+                        <span v-if="isStreaming" class="loading"></span>
+                        {{ isStreaming ? '输出中...' : '开始流式输出' }}
+                    </button>
+                    <button
+                        v-if="isStreaming"
+                        class="btn"
+                        style="background: #ff6b6b; color: white; margin-left: 10px;"
+                        @click="stopStream"
+                    >
+                        停止
+                    </button>
+                    <div class="result-box streaming" v-if="streamResult !== null">
+                        {{ streamResult }}<span v-if="isStreaming" style="animation: blink 1s infinite;">|</span>
+                    </div>
+                    </div>
+
+                    <!-- 流式回复 H5 分享与二维码 -->
+                    <aside class="share-card" v-if="streamResultPath">
+                        <h3>📱 微信扫码查看流式回复</h3>
+                        <p class="share-hint">
+                            流式输出完成后生成手机 H5 页面。手机和电脑需在同一局域网；
+                            如果地址是 localhost，请改成电脑局域网 IP。
+                        </p>
+                        <div class="share-layout">
+                            <div>
+                                <div class="input-group" style="margin-bottom: 0;">
+                                    <label>手机可访问的服务地址</label>
+                                    <input
+                                        type="text"
+                                        v-model="shareBaseUrl"
+                                        placeholder="例如: http://192.168.1.10:8080"
+                                        @keydown.enter="refreshStreamQrCode"
+                                    >
+                                </div>
+                                <div class="share-actions">
+                                    <button class="btn btn-primary" style="padding: 10px 18px;" @click="refreshStreamQrCode">
+                                        重新生成二维码
+                                    </button>
+                                    <button class="btn" style="padding: 10px 18px; background: #e8ebff; color: #4f5fcf;" @click="copyStreamShareUrl">
+                                        复制地址
+                                    </button>
+                                </div>
+                                <a class="share-link" :href="streamShareUrl" target="_blank" rel="noopener">
+                                    {{ streamShareUrl }}
+                                </a>
+                                <div class="qr-error" v-if="streamQrError" style="margin-top: 10px;">{{ streamQrError }}</div>
+                            </div>
+                            <div class="qr-panel">
+                                <a :href="streamShareUrl" target="_blank" rel="noopener" title="打开流式回复 H5 页面">
+                                    <div ref="streamQrCodeContainer" class="qr-code"></div>
+                                </a>
+                                <div class="qr-caption">微信扫一扫，在手机查看最终回复</div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- 设备控制 -->
+                <div v-if="activeTab === 'device'">
+                    <div class="device-form-grid" style="margin-bottom: 20px;">
+                        <div class="input-group" style="flex: 1; margin-bottom: 0;">
+                            <label>设备 MAC 地址</label>
+                            <input
+                                type="text"
+                                v-model="deviceMac"
+                                placeholder="例如: 123456"
+                            >
+                        </div>
+                        <div class="input-group" style="flex: 1; margin-bottom: 0;">
+                            <label>音量 (0-100)</label>
+                            <input
+                                type="text"
+                                v-model="deviceVolume"
+                                placeholder="例如: 80"
+                            >
+                        </div>
+                    </div>
+                    <div class="button-row">
+                        <button
+                            class="btn btn-primary"
+                            @click="setDeviceVolume"
+                            :disabled="!deviceMac.trim() || !deviceVolume.trim()"
+                        >
+                            设置音量
+                        </button>
+                        <button
+                            class="btn"
+                            style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white;"
+                            @click="getDeviceVolume"
+                            :disabled="!deviceMac.trim()"
+                        >
+                            查询音量
+                        </button>
+                        <button
+                            class="btn"
+                            style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;"
+                            @click="listDevices"
+                        >
+                            刷新设备列表
+                        </button>
+                    </div>
+
+                    <!-- 操作结果 -->
+                    <div class="result-box" :class="{ error: deviceError }" v-if="deviceResult !== null">
+                        {{ deviceResult }}
+                    </div>
+
+                    <!-- 设备列表 -->
+                    <div v-if="deviceList.length > 0" style="margin-top: 20px;">
+                        <h3 style="color: #333; margin-bottom: 15px;">📱 在线设备</h3>
+                        <div class="device-table-wrap" style="overflow-x: auto;">
+                            <table class="device-table" style="width: 100%; border-collapse: collapse; background: white;">
+                                <thead>
+                                    <tr style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                                        <th style="padding: 12px 15px; text-align: left;">MAC 地址</th>
+                                        <th style="padding: 12px 15px; text-align: left;">设备名称</th>
+                                        <th style="padding: 12px 15px; text-align: center;">当前音量</th>
+                                        <th style="padding: 12px 15px; text-align: center;">状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="device in deviceList" :key="device.mac" style="border-bottom: 1px solid #eee;">
+                                        <td style="padding: 12px 15px; font-family: monospace;">{{ device.mac }}</td>
+                                        <td style="padding: 12px 15px;">{{ device.name }}</td>
+                                        <td style="padding: 12px 15px; text-align: center;">
+                                            <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+                                                <div style="width: 100px; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden;">
+                                                    <div :style="{ width: device.volume + '%', height: '100%', background: 'linear-gradient(90deg, #11998e, #38ef7d)', borderRadius: '4px' }"></div>
+                                                </div>
+                                                <span>{{ device.volume }}%</span>
+                                            </div>
+                                        </td>
+                                        <td style="padding: 12px 15px; text-align: center;">
+                                            <span style="display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 0.85rem; background: #d4edda; color: #155724;">
+                                                {{ device.online ? '在线' : '离线' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 健康检查 -->
+                <div v-if="activeTab === 'health'">
+                    <button class="btn btn-health" @click="checkHealth">
+                        检查服务状态
+                    </button>
+                    <div class="health-status" v-if="healthResult">
+                        <div class="status-dot" :class="healthResult.status === 'ok' ? 'online' : 'offline'"></div>
+                        <div>
+                            <strong>{{ healthResult.status === 'ok' ? '服务正常运行' : '服务异常' }}</strong>
+                            <div style="color: #666; font-size: 0.9rem;">
+                                服务名称: {{ healthResult.service }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 对话历史 -->
+            <div class="card" v-if="chatHistory.length > 0">
+                <h2>
+                    <span class="icon">📋</span>
+                    对话历史
+                    <button class="clear-btn" @click="clearHistory" style="margin-left: auto;">
+                        清空历史
+                    </button>
+                </h2>
+                <div class="history-item" v-for="(item, index) in chatHistory" :key="index">
+                    <div class="role">{{ item.role }}</div>
+                    <div class="content">{{ item.content }}</div>
+                </div>
+            </div>
+
+            <div class="footer">
+                <p>Anthropic Claude</p>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+    </style>
+
+    <script>
+        const { createApp, ref, nextTick } = Vue
+
+        createApp({
+            setup() {
+                const activeTab = ref('chat')
+                const userMessage = ref('')
+                const systemPrompt = ref('')
+                const chatResult = ref(null)
+                const chatError = ref(false)
+                const isLoading = ref(false)
+
+                // AI 最终回复 H5 分享
+                const resultPath = ref(null)
+                // 手机扫描二维码时，localhost 会指向手机自身，而不是运行本项目的电脑。
+                // 如果电脑页面通过 localhost 打开，默认改用当前电脑的局域网地址。
+                const isLocalAddress = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+                const defaultShareBaseUrl = isLocalAddress
+                    ? `http://192.168.46.116:${window.location.port || '8080'}`
+                    : window.location.origin
+                const shareBaseUrl = ref(defaultShareBaseUrl)
+                const shareUrl = ref('')
+                const qrCodeContainer = ref(null)
+                const qrError = ref('')
+
+                const streamMessage = ref('')
+                const streamResult = ref(null)
+                const isStreaming = ref(false)
+                const streamResultPath = ref(null)
+                const streamShareUrl = ref('')
+                const streamQrCodeContainer = ref(null)
+                const streamQrError = ref('')
+                let abortController = null
+
+                const healthResult = ref(null)
+
+                const chatHistory = ref([])
+
+                // 设备控制
+                const deviceMac = ref('123456')
+                const deviceVolume = ref('80')
+                const deviceResult = ref(null)
+                const deviceError = ref(false)
+                const deviceList = ref([])
+
+                const refreshQrCode = async () => {
+                    qrError.value = ''
+                    const baseUrl = shareBaseUrl.value.trim().replace(/\/+$/, '')
+
+                    if (!/^https?:\/\//i.test(baseUrl)) {
+                        qrError.value = '服务地址必须以 http:// 或 https:// 开头'
+                        return
+                    }
+                    if (!resultPath.value) return
+
+                    shareUrl.value = baseUrl + (resultPath.value.startsWith('/') ? resultPath.value : '/' + resultPath.value)
+                    await nextTick()
+
+                    if (!qrCodeContainer.value) return
+                    qrCodeContainer.value.innerHTML = ''
+
+                    if (typeof QRCode === 'undefined') {
+                        qrError.value = '二维码组件加载失败，请检查网络后刷新页面'
+                        return
+                    }
+
+                    new QRCode(qrCodeContainer.value, {
+                        text: shareUrl.value,
+                        width: 180,
+                        height: 180,
+                        colorDark: '#17213d',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    })
+                }
+
+                const copyShareUrl = async () => {
+                    if (!shareUrl.value) return
+                    try {
+                        await navigator.clipboard.writeText(shareUrl.value)
+                    } catch (error) {
+                        qrError.value = '浏览器不允许自动复制，请手动复制上方地址'
+                    }
+                }
+
+                const refreshStreamQrCode = async () => {
+                    streamQrError.value = ''
+                    const baseUrl = shareBaseUrl.value.trim().replace(/\/+$/, '')
+
+                    if (!/^https?:\/\//i.test(baseUrl)) {
+                        streamQrError.value = '服务地址必须以 http:// 或 https:// 开头'
+                        return
+                    }
+                    if (!streamResultPath.value) return
+
+                    streamShareUrl.value = baseUrl
+                        + (streamResultPath.value.startsWith('/') ? streamResultPath.value : '/' + streamResultPath.value)
+                    await nextTick()
+
+                    if (!streamQrCodeContainer.value) return
+                    streamQrCodeContainer.value.innerHTML = ''
+
+                    if (typeof QRCode === 'undefined') {
+                        streamQrError.value = '二维码组件加载失败，请检查网络后刷新页面'
+                        return
+                    }
+
+                    new QRCode(streamQrCodeContainer.value, {
+                        text: streamShareUrl.value,
+                        width: 180,
+                        height: 180,
+                        colorDark: '#17213d',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    })
+                }
+
+                const copyStreamShareUrl = async () => {
+                    if (!streamShareUrl.value) return
+                    try {
+                        await navigator.clipboard.writeText(streamShareUrl.value)
+                    } catch (error) {
+                        streamQrError.value = '浏览器不允许自动复制，请手动复制上方地址'
+                    }
+                }
+
+                // 简单对话
+                const sendChat = async () => {
+                    if (!userMessage.value.trim() || isLoading.value) return
+
+                    isLoading.value = true
+                    chatResult.value = null
+                    chatError.value = false
+                    resultPath.value = null
+                    shareUrl.value = ''
+                    qrError.value = ''
+
+                    const message = userMessage.value
+                    const role = systemPrompt.value
+
+                    try {
+                        // 判断是否为设备控制相关指令
+                        const isDeviceCommand = /设备|音量|音箱|静音|调[大小高低]|设置.*音量/i.test(message)
+
+                        let url
+                        if (isDeviceCommand) {
+                            // 使用设备控制接口（支持 Function Calling）
+                            url = `/chat/device-control?message=${encodeURIComponent(message)}`
+                        } else if (role) {
+                            url = `/chat/role?role=${encodeURIComponent(role)}&message=${encodeURIComponent(message)}`
+                        } else {
+                            url = `/chat?message=${encodeURIComponent(message)}`
+                        }
+
+                        console.log('[链路-0 浏览器] 即将发送请求:', { message, isDeviceCommand, url })
+                        const response = await fetch(url)
+                        const data = await response.json()
+                        console.log('[链路-8 浏览器] 收到后端响应:', data)
+
+                        chatResult.value = data.reply
+                        resultPath.value = data.resultUrl || null
+                        if (resultPath.value) {
+                            await refreshQrCode()
+                        }
+                        chatHistory.value.unshift({
+                            role: '用户: ' + message.substring(0, 50) + (message.length > 50 ? '...' : ''),
+                            content: data.reply
+                        })
+                    } catch (error) {
+                        chatResult.value = '错误: ' + error.message
+                        chatError.value = true
+                    } finally {
+                        isLoading.value = false
+                    }
+                }
+
+                // 流式输出
+                const sendStream = async () => {
+                    if (!streamMessage.value.trim() || isStreaming.value) return
+
+                    isStreaming.value = true
+                    streamResult.value = ''
+                    streamResultPath.value = null
+                    streamShareUrl.value = ''
+                    streamQrError.value = ''
+
+                    const message = streamMessage.value
+                    abortController = new AbortController()
+
+                    try {
+                        const response = await fetch(
+                            `/chat/stream?message=${encodeURIComponent(message)}`,
+                            { signal: abortController.signal }
+                        )
+
+                        if (!response.ok || !response.body) {
+                            throw new Error(`流式请求失败（HTTP ${response.status}）`)
+                        }
+
+                        const reader = response.body.getReader()
+                        const decoder = new TextDecoder()
+                        let sseBuffer = ''
+
+                        const appendSseEvent = (eventText) => {
+                            const data = eventText
+                                .split(/\r?\n/)
+                                .filter(line => line.startsWith('data:'))
+                                .map(line => line.substring(5).replace(/^ /, ''))
+                                .join('\n')
+                            if (data) {
+                                streamResult.value += data
+                            }
+                        }
+
+                        while (true) {
+                            const { done, value } = await reader.read()
+                            if (done) break
+
+                            sseBuffer += decoder.decode(value, { stream: true })
+                            const events = sseBuffer.split(/\r?\n\r?\n/)
+                            sseBuffer = events.pop() || ''
+                            for (const eventText of events) {
+                                appendSseEvent(eventText)
+                            }
+                        }
+
+                        sseBuffer += decoder.decode()
+                        if (sseBuffer.trim()) {
+                            appendSseEvent(sseBuffer)
+                        }
+
+                        // 完整文本返回后，在后端清理思考过程、保存 H5，并取得二维码地址。
+                        const resultResponse = await fetch('/chat/stream/result', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ message, reply: streamResult.value })
+                        })
+                        if (!resultResponse.ok) {
+                            throw new Error(`保存流式回复失败（HTTP ${resultResponse.status}）`)
+                        }
+                        const resultData = await resultResponse.json()
+                        streamResult.value = resultData.reply
+                        streamResultPath.value = resultData.resultUrl || null
+                        if (streamResultPath.value) {
+                            await refreshStreamQrCode()
+                        }
+
+                        chatHistory.value.unshift({
+                            role: '用户 (流式): ' + message.substring(0, 50) + (message.length > 50 ? '...' : ''),
+                            content: streamResult.value
+                        })
+                    } catch (error) {
+                        if (error.name !== 'AbortError') {
+                            streamResult.value = '\n\n错误: ' + error.message
+                        }
+                    } finally {
+                        isStreaming.value = false
+                        abortController = null
+                    }
+                }
+
+                // 停止流式输出
+                const stopStream = () => {
+                    if (abortController) {
+                        abortController.abort()
+                    }
+                }
+
+                // 健康检查
+                const checkHealth = async () => {
+                    try {
+                        const response = await fetch('/chat/health')
+                        healthResult.value = await response.json()
+                    } catch (error) {
+                        healthResult.value = { status: 'error', service: '无法连接到服务' }
+                    }
+                }
+
+                // 清空历史
+                const clearHistory = () => {
+                    chatHistory.value = []
+                }
+
+                // 设置设备音量
+                const setDeviceVolume = async () => {
+                    if (!deviceMac.value.trim() || !deviceVolume.value.trim()) return
+
+                    deviceResult.value = null
+                    deviceError.value = false
+
+                    const volume = parseInt(deviceVolume.value)
+                    if (isNaN(volume) || volume < 0 || volume > 100) {
+                        deviceResult.value = '错误: 音量必须是 0-100 之间的数字'
+                        deviceError.value = true
+                        return
+                    }
+
+                    try {
+                        const response = await fetch('/device/volume', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                mac: deviceMac.value.trim(),
+                                volume: volume
+                            })
+                        })
+                        const data = await response.json()
+
+                        if (data.success) {
+                            deviceResult.value = `✅ ${data.message}\n设备: ${data.mac}\n音量: ${data.volume}%`
+                            // 自动刷新设备列表
+                            await listDevices()
+                        } else {
+                            deviceResult.value = `❌ ${data.message}`
+                            deviceError.value = true
+                        }
+                    } catch (error) {
+                        deviceResult.value = '错误: ' + error.message
+                        deviceError.value = true
+                    }
+                }
+
+                // 查询设备音量
+                const getDeviceVolume = async () => {
+                    if (!deviceMac.value.trim()) return
+
+                    deviceResult.value = null
+                    deviceError.value = false
+
+                    try {
+                        const response = await fetch(`/device/volume?mac=${encodeURIComponent(deviceMac.value.trim())}`)
+                        const data = await response.json()
+
+                        if (data.success) {
+                            deviceResult.value = `🔊 设备 ${data.mac} 当前音量: ${data.volume}%`
+                        } else {
+                            deviceResult.value = `❌ ${data.message}`
+                            deviceError.value = true
+                        }
+                    } catch (error) {
+                        deviceResult.value = '错误: ' + error.message
+                        deviceError.value = true
+                    }
+                }
+
+                // 获取设备列表
+                const listDevices = async () => {
+                    try {
+                        const response = await fetch('/device/list')
+                        const data = await response.json()
+
+                        if (data.success) {
+                            deviceList.value = data.devices
+                        }
+                    } catch (error) {
+                        console.error('获取设备列表失败:', error)
+                    }
+                }
+
+                // 页面加载时获取设备列表
+                listDevices()
+
+                return {
+                    activeTab,
+                    userMessage,
+                    systemPrompt,
+                    chatResult,
+                    chatError,
+                    isLoading,
+                    resultPath,
+                    shareBaseUrl,
+                    shareUrl,
+                    qrCodeContainer,
+                    qrError,
+                    refreshQrCode,
+                    copyShareUrl,
+                    streamMessage,
+                    streamResult,
+                    isStreaming,
+                    streamResultPath,
+                    streamShareUrl,
+                    streamQrCodeContainer,
+                    streamQrError,
+                    refreshStreamQrCode,
+                    copyStreamShareUrl,
+                    healthResult,
+                    chatHistory,
+                    sendChat,
+                    sendStream,
+                    stopStream,
+                    checkHealth,
+                    clearHistory,
+                    // 设备控制
+                    deviceMac,
+                    deviceVolume,
+                    deviceResult,
+                    deviceError,
+                    deviceList,
+                    setDeviceVolume,
+                    getDeviceVolume,
+                    listDevices
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>
