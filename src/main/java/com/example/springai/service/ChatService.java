@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -34,6 +33,10 @@ public class ChatService {
             """;
 
     private final ChatClient chatClient;
+    private final ToolCallback setDeviceVolume;
+    private final ToolCallback getDeviceVolume;
+    private final ToolCallback getCurrentDate;
+    private final ToolCallback getTodayWeather;
 
     /**
      * 构造函数，注入 ChatModel
@@ -46,9 +49,11 @@ public class ChatService {
             @Qualifier("getDeviceVolume") ToolCallback getDeviceVolume,
             @Qualifier("getCurrentDate") ToolCallback getCurrentDate,
             @Qualifier("getTodayWeather") ToolCallback getTodayWeather) {
-        this.chatClient = ChatClient.builder(chatModel)
-                .defaultTools(setDeviceVolume, getDeviceVolume, getCurrentDate, getTodayWeather)
-                .build();
+        this.chatClient = ChatClient.builder(chatModel).build();
+        this.setDeviceVolume = setDeviceVolume;
+        this.getDeviceVolume = getDeviceVolume;
+        this.getCurrentDate = getCurrentDate;
+        this.getTodayWeather = getTodayWeather;
     }
 
     /**
@@ -61,6 +66,7 @@ public class ChatService {
         String reply = this.chatClient.prompt()
                 .system(FINAL_ANSWER_SYSTEM_PROMPT)
                 .user(message)
+                .tools(getCurrentDate, getTodayWeather)
                 .call()
                 .content();
         return sanitizeFinalAnswer(reply);
@@ -77,6 +83,7 @@ public class ChatService {
         String reply = this.chatClient.prompt()
                 .system(FINAL_ANSWER_SYSTEM_PROMPT + "\n额外角色要求：\n" + systemPrompt)
                 .user(userMessage)
+                .tools(getCurrentDate, getTodayWeather)
                 .call()
                 .content();
         return sanitizeFinalAnswer(reply);
@@ -89,16 +96,14 @@ public class ChatService {
      * @return 流式响应
      */
     public Flux<String> chatStream(String message) {
-        return this.chatClient.prompt()
+        Flux<String> modelOutput = this.chatClient.prompt()
                 .system(FINAL_ANSWER_SYSTEM_PROMPT)
                 .user(message)
+                .tools(getCurrentDate, getTodayWeather)
                 .stream()
-                .content()
-                // 部分兼容模型会把思考过程混入 content。不能把原始片段直接推给浏览器，
-                // 否则即使结束后再清理，用户仍会短暂看到内部推理。
-                .collectList()
-                .map(parts -> sanitizeFinalAnswer(String.join("", parts)))
-                .flatMapMany(answer -> Flux.fromIterable(splitForStreaming(answer)));
+                .content();
+
+        return streamFinalAnswer(modelOutput);
     }
 
     /**
@@ -118,6 +123,7 @@ public class ChatService {
         String reply = this.chatClient.prompt()
                 .system(FINAL_ANSWER_SYSTEM_PROMPT)
                 .messages(messages.toArray(new Message[0]))
+                .tools(getCurrentDate, getTodayWeather)
                 .call()
                 .content();
         return sanitizeFinalAnswer(reply);
@@ -136,20 +142,40 @@ public class ChatService {
                 + "\n你是一个智能设备控制助手。当用户要求控制设备音量时，"
                 + "你需要调用相应的工具来执行操作。请用中文回复。";
 
-        log.info("[链路-2 ChatService] 开始调用大模型，systemPrompt={}，userMessage={}",
-                systemPrompt, message);
+        log.debug("[链路-2 ChatService] 开始设备控制模型调用，messageLength={}", message.length());
 
         String reply = this.chatClient.prompt()
                 .system(systemPrompt)
                 .user(message)
+                .tools(setDeviceVolume, getDeviceVolume)
                 .call()
                 .content();
 
         // ChatClient 会在内部完成“模型选择工具 -> 执行工具 -> 再次调用模型”的循环。
         // 因此这里拿到的是工具执行完成后，大模型生成的最终自然语言回复。
         String finalAnswer = sanitizeFinalAnswer(reply);
-        log.info("[链路-6 ChatService] 大模型原始回复={}，清理后的最终回复={}", reply, finalAnswer);
+        log.debug("[链路-6 ChatService] 设备控制模型调用完成，replyLength={}", finalAnswer.length());
         return finalAnswer;
+    }
+
+    /**
+     * 真正按模型片段输出，但只允许 &lt;final&gt; 标签内的内容离开服务端。
+     * 不遵守标签协议的模型回复会在结束后经过原有清理逻辑再一次性返回。
+     */
+    static Flux<String> streamFinalAnswer(Flux<String> modelOutput) {
+        return Flux.defer(() -> {
+            FinalAnswerStreamFilter filter = new FinalAnswerStreamFilter();
+            Flux<String> streamed = modelOutput.handle((part, sink) -> {
+                String safePart = filter.accept(part);
+                if (safePart != null && !safePart.isEmpty()) {
+                    sink.next(safePart);
+                }
+            });
+            return streamed.concatWith(Flux.defer(() -> {
+                String finalPart = filter.finish();
+                return finalPart == null || finalPart.isEmpty() ? Flux.empty() : Flux.just(finalPart);
+            }));
+        });
     }
 
     /**
@@ -180,7 +206,7 @@ public class ChatService {
         // 实际信息之后出现回答计划时，截掉计划及其后续内容。
         int metaIndex = firstPositiveIndex(cleaned,
                 "我需要用", "我需要向", "我需要清晰", "我需要组织",
-                "可以给出一些", "现在来回答用户");
+                "我需要回复", "可以给出一些", "现在来回答用户");
         if (metaIndex > 0) {
             cleaned = cleaned.substring(0, metaIndex).trim();
         }
@@ -246,23 +272,64 @@ public class ChatService {
         return answer.isBlank() ? null : answer;
     }
 
-    /**
-     * 清理完成后再切成小块交给 SSE，保留逐步展示效果，但绝不发送原始模型片段。
-     */
-    private static List<String> splitForStreaming(String answer) {
-        if (answer == null || answer.isEmpty()) {
-            return List.of("");
+    private static final class FinalAnswerStreamFilter {
+        private static final String OPEN_TAG = "<final>";
+        private static final String CLOSE_TAG = "</final>";
+
+        private final StringBuilder buffer = new StringBuilder();
+        private State state = State.WAITING_FOR_FINAL;
+
+        String accept(String part) {
+            if (part == null || part.isEmpty() || state == State.CLOSED) {
+                return null;
+            }
+            buffer.append(part);
+
+            if (state == State.WAITING_FOR_FINAL) {
+                int openIndex = indexOfIgnoreCase(buffer, OPEN_TAG);
+                if (openIndex < 0) {
+                    return null;
+                }
+                buffer.delete(0, openIndex + OPEN_TAG.length());
+                state = State.IN_FINAL;
+            }
+
+            int closeIndex = indexOfIgnoreCase(buffer, CLOSE_TAG);
+            if (closeIndex >= 0) {
+                String result = buffer.substring(0, closeIndex);
+                buffer.setLength(0);
+                state = State.CLOSED;
+                return result;
+            }
+
+            int safeLength = Math.max(0, buffer.length() - (CLOSE_TAG.length() - 1));
+            if (safeLength == 0) {
+                return null;
+            }
+            String result = buffer.substring(0, safeLength);
+            buffer.delete(0, safeLength);
+            return result;
         }
 
-        List<String> chunks = new ArrayList<>();
-        int start = 0;
-        while (start < answer.length()) {
-            int codePointCount = Math.min(12, answer.codePointCount(start, answer.length()));
-            int end = answer.offsetByCodePoints(start, codePointCount);
-            chunks.add(answer.substring(start, end));
-            start = end;
+        String finish() {
+            if (state == State.CLOSED) {
+                return null;
+            }
+            String remaining = buffer.toString();
+            buffer.setLength(0);
+            if (state == State.IN_FINAL) {
+                state = State.CLOSED;
+                return remaining;
+            }
+            state = State.CLOSED;
+            return sanitizeFinalAnswer(remaining);
         }
-        return chunks;
+
+        private static int indexOfIgnoreCase(StringBuilder value, String target) {
+            return value.toString().toLowerCase(java.util.Locale.ROOT).indexOf(target);
+        }
+
+        private enum State { WAITING_FOR_FINAL, IN_FINAL, CLOSED }
     }
 
     private static int firstPositiveIndex(String text, String... markers) {

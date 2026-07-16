@@ -1,6 +1,13 @@
 package com.example.springai.controller;
 
 import com.example.springai.service.DeviceService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -12,7 +19,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/device")
-@CrossOrigin(origins = "*")
+@Validated
 public class DeviceController {
 
     private final DeviceService deviceService;
@@ -28,7 +35,7 @@ public class DeviceController {
      * @return 设置结果
      */
     @PostMapping("/volume")
-    public Map<String, Object> setVolume(@RequestBody VolumeRequest request) {
+    public Map<String, Object> setVolume(@Valid @RequestBody VolumeRequest request) {
         boolean success = deviceService.setVolume(request.mac(), request.volume());
         if (success) {
             return Map.of(
@@ -56,7 +63,8 @@ public class DeviceController {
      * @return 当前音量值
      */
     @GetMapping("/volume")
-    public Map<String, Object> getVolume(@RequestParam String mac) {
+    public Map<String, Object> getVolume(
+            @RequestParam @NotBlank @Size(max = 64) String mac) {
         Integer volume = deviceService.getVolume(mac);
         if (volume != null) {
             return Map.of(
@@ -90,7 +98,7 @@ public class DeviceController {
      * 音量设置请求记录
      */
     public record VolumeRequest(
-            String mac,
-            Integer volume
+            @NotBlank @Size(max = 64) String mac,
+            @NotNull @Min(0) @Max(100) Integer volume
     ) {}
 }

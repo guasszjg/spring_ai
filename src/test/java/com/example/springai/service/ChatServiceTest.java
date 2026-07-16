@@ -1,10 +1,36 @@
 package com.example.springai.service;
 
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Flux;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ChatServiceTest {
+
+    @Test
+    void shouldStreamOnlyContentInsideFinalTag() {
+        List<String> result = ChatService.streamFinalAnswer(Flux.just(
+                        "内部分析不能泄露<fi",
+                        "nal>你好，",
+                        "这是安全答案。</final>标签外内容"))
+                .collectList()
+                .block();
+
+        assertEquals("你好，这是安全答案。", String.join("", result));
+    }
+
+    @Test
+    void shouldSafelyFallbackWhenModelOmitsFinalTag() {
+        List<String> result = ChatService.streamFinalAnswer(Flux.just(
+                        "工具调用成功了，设备音量已设置为30%。",
+                        "我需要回复用户确认操作结果。"))
+                .collectList()
+                .block();
+
+        assertEquals("设备音量已设置为30%。", String.join("", result));
+    }
 
     @Test
     void shouldRemoveWeatherAnswerPlanning() {

@@ -1,26 +1,35 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8081}
 
 spring:
   application:
     name: spring-ai-demo
-
+  profiles:
+    default: dev
   ai:
     anthropic:
-      # 小米 AI 服务的 Anthropic 代理地址
-      base-url: https://token-plan-cn.xiaomimimo.com/anthropic
-      # 从环境变量读取 API Key，避免将密钥提交到 Git
+      base-url: ${ANTHROPIC_BASE_URL:https://token-plan-cn.xiaomimimo.com/anthropic}
       api-key: ${ANTHROPIC_API_KEY}
       chat:
         options:
-          model: mimo-v2.5
-          temperature: 0.7
-          max-tokens: 1024
+          model: ${ANTHROPIC_MODEL:mimo-v2.5}
+          temperature: ${AI_TEMPERATURE:0.7}
+          max-tokens: ${AI_MAX_TOKENS:1024}
+
+app:
+  share:
+    base-url: ${APP_SHARE_BASE_URL:}
+  security:
+    enabled: false
+    api-key: ""
+    requests-per-minute: ${APP_RATE_LIMIT:120}
+  cors:
+    allowed-origins: "*"
 
 logging:
   level:
-    org.springframework.ai: DEBUG
-    com.example.springai: DEBUG
+    org.springframework.ai: INFO
+    com.example.springai: INFO
 
 management:
   endpoints:

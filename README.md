@@ -1,6 +1,6 @@
 # Spring AI 2.0.0 Demo
 
-使用 Spring AI 2.0.0 接入小米 AI 服务的 Anthropic Claude 模型示例。
+使用 Spring AI 2.0.0 通过 Anthropic 兼容协议接入小米 MiMo 模型的示例。
 
 ## 技术栈
 
@@ -52,34 +52,41 @@ set ANTHROPIC_API_KEY=your-api-key-here
 export ANTHROPIC_API_KEY="your-api-key-here"
 ```
 
-> API Key 可从 `xiaomi.txt` 文件中获取
+不要把真实密钥写入 `application.yml` 或提交到 Git。
 
 ### 2. 启动应用
 
-```bash
-mvn spring-boot:run
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
+
+默认启用 `dev` Profile，监听 `8081` 端口。
+
+本项目的 Windows Maven Wrapper 和 Maven 依赖仓库默认使用 `H:\maven-repository`，避免占用 C 盘空间。
+
+页面通过 `localhost` 打开时，会自动探测本机局域网 IPv4 作为二维码分享地址。多网卡环境可通过
+`APP_SHARE_BASE_URL` 明确指定，例如 `http://192.168.46.116:8081`。
 
 ### 3. 测试接口
 
 **简单对话:**
 ```bash
-curl "http://localhost:8080/chat?message=你好"
+curl "http://localhost:8081/chat?message=你好"
 ```
 
 **流式输出:**
 ```bash
-curl "http://localhost:8080/chat/stream?message=讲个笑话"
+curl "http://localhost:8081/chat/stream?message=讲个笑话"
 ```
 
 **带角色设定:**
 ```bash
-curl "http://localhost:8080/chat/role?role=你是一个诗人&message=写一首关于春天的诗"
+curl "http://localhost:8081/chat/role?role=你是一个诗人&message=写一首关于春天的诗"
 ```
 
 **POST 请求:**
 ```bash
-curl -X POST http://localhost:8080/chat \
+curl -X POST http://localhost:8081/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "你好", "role": "你是一个有用的助手"}'
 ```
@@ -94,7 +101,7 @@ curl -X POST http://localhost:8080/chat \
 | `/chat/stream` | GET | `message` | 流式输出 (SSE) |
 | `/chat/role` | GET | `role`, `message` | 带角色设定 |
 | `/chat` | POST | JSON body | 完整对话 |
-| `/chat/device-control` | GET | `message` | 设备控制对话 (Function Calling) |
+| `/chat/device-control` | POST | JSON: `{message}` | 设备控制对话 (Function Calling) |
 | `/chat/health` | GET | - | 健康检查 |
 
 ### 设备接口
@@ -111,10 +118,14 @@ curl -X POST http://localhost:8080/chat \
 
 ```bash
 # 设置音量
-curl "http://localhost:8080/chat/device-control?message=帮我把设备123456的音量设置成30"
+curl -X POST http://localhost:8081/chat/device-control \
+  -H "Content-Type: application/json" \
+  -d '{"message":"帮我把设备123456的音量设置成30"}'
 
 # 查询音量
-curl "http://localhost:8080/chat/device-control?message=查询设备123456的音量是多少"
+curl -X POST http://localhost:8081/chat/device-control \
+  -H "Content-Type: application/json" \
+  -d '{"message":"查询设备123456的音量是多少"}'
 ```
 
 支持的自然语言表达:
@@ -136,7 +147,7 @@ spring:
       api-key: ${ANTHROPIC_API_KEY}
       chat:
         options:
-          model: claude-sonnet-4-20250514  # 模型选择
+          model: ${ANTHROPIC_MODEL:mimo-v2.5}
           temperature: 0.7                  # 创意度 (0-1)
           max-tokens: 1024                  # 最大输出长度
 ```
@@ -147,10 +158,30 @@ spring:
 检查网络是否能访问 `token-plan-cn.xiaomimimo.com`
 
 ### 2. 401 Unauthorized
-检查 API Key 是否正确设置
+
+生产环境 API 需要发送 `X-API-Key`，其值与服务端 `APP_API_KEY` 一致。
 
 ### 3. 模型不存在
 确认 `model` 参数是否为小米 AI 服务支持的模型
+
+## 生产环境
+
+生产 Profile 会开启 API Key 认证、收紧 CORS、降低日志级别，并默认限制每个客户端每分钟 60 次请求。
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="prod"
+$env:ANTHROPIC_API_KEY="model-api-key"
+$env:APP_API_KEY="your-long-random-api-key"
+$env:APP_ALLOWED_ORIGINS="https://your-frontend.example.com"
+.\mvnw.cmd spring-boot:run
+```
+
+调用受保护接口：
+
+```bash
+curl -H "X-API-Key: your-long-random-api-key" \
+  "http://localhost:8081/chat?message=你好"
+```
 
 ## 扩展功能
 
