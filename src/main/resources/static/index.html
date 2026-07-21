@@ -1046,6 +1046,18 @@
                     <span class="model-chip">MiMo v2.5 Pro</span>
                 </div>
 
+                <div class="form-group">
+                    <label for="api-key">生产 API 访问密钥（本地开发可留空）</label>
+                    <input
+                        id="api-key"
+                        type="password"
+                        v-model="apiKey"
+                        @change="saveApiKey"
+                        autocomplete="off"
+                        placeholder="对应服务端 APP_API_KEY"
+                    >
+                </div>
+
                 <div class="tabs">
                     <button
                         class="tab"
@@ -1129,7 +1141,7 @@
                         <h3>📱 微信扫码查看 AI 回复</h3>
                         <p class="share-hint">
                             二维码指向本次回复的手机 H5 页面。手机和电脑需在同一局域网；
-                            如果地址是 localhost，请改成电脑局域网 IP，例如 http://192.168.1.10:8080。
+                            如果地址是 localhost，请改成电脑局域网 IP，例如 http://192.168.1.10:8081。
                         </p>
                         <div class="share-layout">
                             <div>
@@ -1138,7 +1150,7 @@
                                     <input
                                         type="text"
                                         v-model="shareBaseUrl"
-                                        placeholder="例如: http://192.168.1.10:8080"
+                                        placeholder="例如: http://192.168.1.10:8081"
                                         @keydown.enter="refreshQrCode"
                                     >
                                 </div>
@@ -1211,7 +1223,7 @@
                                     <input
                                         type="text"
                                         v-model="shareBaseUrl"
-                                        placeholder="例如: http://192.168.1.10:8080"
+                                        placeholder="例如: http://192.168.1.10:8081"
                                         @keydown.enter="refreshStreamQrCode"
                                     >
                                 </div>
@@ -1376,6 +1388,7 @@
         createApp({
             setup() {
                 const activeTab = ref('chat')
+                const apiKey = ref(sessionStorage.getItem('springAiApiKey') || '')
                 const userMessage = ref('')
                 const systemPrompt = ref('')
                 const chatResult = ref(null)
@@ -1384,13 +1397,8 @@
 
                 // AI 最终回复 H5 分享
                 const resultPath = ref(null)
-                // 手机扫描二维码时，localhost 会指向手机自身，而不是运行本项目的电脑。
-                // 如果电脑页面通过 localhost 打开，默认改用当前电脑的局域网地址。
-                const isLocalAddress = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-                const defaultShareBaseUrl = isLocalAddress
-                    ? `http://192.168.46.116:${window.location.port || '8080'}`
-                    : window.location.origin
-                const shareBaseUrl = ref(defaultShareBaseUrl)
+                // 默认使用当前页面来源；需要手机扫码时，由用户填写本机实际局域网地址。
+                const shareBaseUrl = ref(window.location.origin)
                 const shareUrl = ref('')
                 const qrCodeContainer = ref(null)
                 const qrError = ref('')
@@ -1407,6 +1415,51 @@
                 const healthResult = ref(null)
 
                 const chatHistory = ref([])
+
+                const saveApiKey = () => {
+                    const value = apiKey.value.trim()
+                    if (value) {
+                        sessionStorage.setItem('springAiApiKey', value)
+                    } else {
+                        sessionStorage.removeItem('springAiApiKey')
+                    }
+                }
+
+                const apiFetch = (url, options = {}) => {
+                    const headers = new Headers(options.headers || {})
+                    if (apiKey.value.trim()) {
+                        headers.set('X-API-Key', apiKey.value.trim())
+                    }
+                    return fetch(url, { ...options, headers })
+                }
+
+                const readJsonResponse = async (response) => {
+                    let data
+                    try {
+                        data = await response.json()
+                    } catch (error) {
+                        throw new Error(`服务返回了无效响应（HTTP ${response.status}）`)
+                    }
+                    if (!response.ok) {
+                        throw new Error(data.message || `请求失败（HTTP ${response.status}）`)
+                    }
+                    return data
+                }
+
+                const initializeShareBaseUrl = async () => {
+                    if (!['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+                        return
+                    }
+                    try {
+                        const response = await apiFetch('/chat/share-base-url')
+                        const data = await readJsonResponse(response)
+                        if (data.baseUrl) {
+                            shareBaseUrl.value = data.baseUrl
+                        }
+                    } catch (error) {
+                        console.warn('无法自动获取局域网地址，请手动填写:', error.message)
+                    }
+                }
 
                 // 设备控制
                 const deviceMac = ref('123456')
@@ -1517,7 +1570,7 @@
                         let url
                         if (isDeviceCommand) {
                             // 使用设备控制接口（支持 Function Calling）
-                            url = `/chat/device-control?message=${encodeURIComponent(message)}`
+                            url = '/chat/device-control'
                         } else if (role) {
                             url = `/chat/role?role=${encodeURIComponent(role)}&message=${encodeURIComponent(message)}`
                         } else {
@@ -1525,8 +1578,12 @@
                         }
 
                         console.log('[链路-0 浏览器] 即将发送请求:', { message, isDeviceCommand, url })
-                        const response = await fetch(url)
-                        const data = await response.json()
+                        const response = await apiFetch(url, isDeviceCommand ? {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ message })
+                        } : {})
+                        const data = await readJsonResponse(response)
                         console.log('[链路-8 浏览器] 收到后端响应:', data)
 
                         chatResult.value = data.reply
@@ -1560,7 +1617,7 @@
                     abortController = new AbortController()
 
                     try {
-                        const response = await fetch(
+                        const response = await apiFetch(
                             `/chat/stream?message=${encodeURIComponent(message)}`,
                             { signal: abortController.signal }
                         )
@@ -1602,15 +1659,12 @@
                         }
 
                         // 完整文本返回后，在后端清理思考过程、保存 H5，并取得二维码地址。
-                        const resultResponse = await fetch('/chat/stream/result', {
+                        const resultResponse = await apiFetch('/chat/stream/result', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ message, reply: streamResult.value })
                         })
-                        if (!resultResponse.ok) {
-                            throw new Error(`保存流式回复失败（HTTP ${resultResponse.status}）`)
-                        }
-                        const resultData = await resultResponse.json()
+                        const resultData = await readJsonResponse(resultResponse)
                         streamResult.value = resultData.reply
                         streamResultPath.value = resultData.resultUrl || null
                         if (streamResultPath.value) {
@@ -1641,8 +1695,8 @@
                 // 健康检查
                 const checkHealth = async () => {
                     try {
-                        const response = await fetch('/chat/health')
-                        healthResult.value = await response.json()
+                        const response = await apiFetch('/chat/health')
+                        healthResult.value = await readJsonResponse(response)
                     } catch (error) {
                         healthResult.value = { status: 'error', service: '无法连接到服务' }
                     }
@@ -1668,7 +1722,7 @@
                     }
 
                     try {
-                        const response = await fetch('/device/volume', {
+                        const response = await apiFetch('/device/volume', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -1676,7 +1730,7 @@
                                 volume: volume
                             })
                         })
-                        const data = await response.json()
+                        const data = await readJsonResponse(response)
 
                         if (data.success) {
                             deviceResult.value = `✅ ${data.message}\n设备: ${data.mac}\n音量: ${data.volume}%`
@@ -1700,8 +1754,8 @@
                     deviceError.value = false
 
                     try {
-                        const response = await fetch(`/device/volume?mac=${encodeURIComponent(deviceMac.value.trim())}`)
-                        const data = await response.json()
+                        const response = await apiFetch(`/device/volume?mac=${encodeURIComponent(deviceMac.value.trim())}`)
+                        const data = await readJsonResponse(response)
 
                         if (data.success) {
                             deviceResult.value = `🔊 设备 ${data.mac} 当前音量: ${data.volume}%`
@@ -1718,8 +1772,8 @@
                 // 获取设备列表
                 const listDevices = async () => {
                     try {
-                        const response = await fetch('/device/list')
-                        const data = await response.json()
+                        const response = await apiFetch('/device/list')
+                        const data = await readJsonResponse(response)
 
                         if (data.success) {
                             deviceList.value = data.devices
@@ -1731,9 +1785,12 @@
 
                 // 页面加载时获取设备列表
                 listDevices()
+                initializeShareBaseUrl()
 
                 return {
                     activeTab,
+                    apiKey,
+                    saveApiKey,
                     userMessage,
                     systemPrompt,
                     chatResult,

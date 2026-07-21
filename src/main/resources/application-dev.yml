@@ -1,0 +1,16 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+app:
+  security:
+    enabled: false
+    requests-per-minute: ${APP_RATE_LIMIT:120}
+  cors:
+    allowed-origins: "*"
+
+logging:
+  level:
+    org.springframework.ai: DEBUG
+    com.example.springai: DEBUG

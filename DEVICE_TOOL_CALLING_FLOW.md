@@ -49,7 +49,7 @@ sequenceDiagram
 
     User->>Browser: 输入“设备123456 的音量设置成10%”
     Browser->>Browser: 正则判断为设备控制命令
-    Browser->>Controller: GET /chat/device-control?message=...
+    Browser->>Controller: POST /chat/device-control {message}
     Controller->>ChatService: chatWithDeviceControl(message)
     ChatService->>LLM: system prompt + user message + 工具定义
     LLM-->>SpringAI: 调用 setDeviceVolume(mac=123456, volume=10)
@@ -95,13 +95,16 @@ const isDeviceCommand =
 页面随后选择设备控制接口：
 
 ```javascript
-url = `/chat/device-control?message=${encodeURIComponent(message)}`
+url = '/chat/device-control'
 ```
 
 实际请求大致如下：
 
 ```http
-GET /chat/device-control?message=设备123456的音量设置成10%
+POST /chat/device-control
+Content-Type: application/json
+
+{"message":"设备123456的音量设置成10%"}
 ```
 
 这里的正则表达式只判断应该调用哪个后端接口，不负责提取 MAC 和音量。
@@ -153,12 +156,14 @@ Controller 本身不解析设备编号，也不修改设备音量。
 
 相关文件：`src/main/java/com/example/springai/service/ChatService.java`
 
-应用启动时，`ChatService` 构造函数创建 `ChatClient`，并注册两个默认工具：
+应用启动时，`ChatService` 构造函数创建不带默认工具的 `ChatClient`。只有设备控制请求会临时注册设备工具：
 
 ```java
-this.chatClient = ChatClient.builder(chatModel)
-        .defaultTools(setDeviceVolume, getDeviceVolume)
-        .build();
+this.chatClient.prompt()
+        .system(systemPrompt)
+        .user(message)
+        .tools(setDeviceVolume, getDeviceVolume)
+        .call();
 ```
 
 两个工具分别是：
@@ -442,7 +447,7 @@ mvn spring-boot:run
 请求接口：
 
 ```http
-GET /chat/device-control
+POST /chat/device-control
 ```
 
 特点：
